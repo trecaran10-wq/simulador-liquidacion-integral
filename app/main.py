@@ -3,8 +3,8 @@ from fastapi.responses import HTMLResponse
 
 app = FastAPI(
     title="Simulador de Liquidación Integral",
-    description="Aplicación web para liquidación integral de IGV, renta, percepciones, retenciones, detracciones, ITAN y contingencias.",
-    version="1.0.0"
+    description="Aplicación web para liquidación integral de IGV, renta, percepciones, retenciones, detracciones, ITAN, PDT 0621 auxiliar y contingencias.",
+    version="2.0.0"
 )
 
 
@@ -16,8 +16,9 @@ def home():
 <head>
     <meta charset="UTF-8">
     <title>Simulador de Liquidación Integral</title>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 
     <style>
         :root {
@@ -63,7 +64,7 @@ def home():
         }
 
         .contenedor {
-            max-width: 1250px;
+            max-width: 1280px;
             margin: 34px auto;
             padding: 20px;
         }
@@ -97,6 +98,7 @@ def home():
             border-radius: 16px;
             padding: 18px;
             background: #F8FBFD;
+            margin-bottom: 18px;
         }
 
         .verde-suave {
@@ -149,6 +151,10 @@ def home():
 
         .boton-naranja {
             background: var(--naranja);
+        }
+
+        .boton-rojo {
+            background: var(--rojo);
         }
 
         .resultado {
@@ -287,7 +293,7 @@ def home():
 
 <header>
     <h1>Simulador de Liquidación Integral y Mapa de Contingencias</h1>
-    <p>Capítulo XII | Auditoría tributaria mensual de IGV, Renta, percepciones, retenciones, detracciones, ITAN y saldos a favor.</p>
+    <p>Capítulo XII | Auditoría tributaria mensual de IGV, Renta, percepciones, retenciones, detracciones, ITAN, PDT 0621 auxiliar y saldos a favor.</p>
 </header>
 
 <div class="contenedor">
@@ -296,50 +302,52 @@ def home():
         <h2>Datos brutos del periodo tributario</h2>
         <p>
             Ingrese los importes del periodo. El sistema calculará la liquidación integral,
-            determinará el saldo a pagar o saldo a favor y generará un mapa de contingencias.
+            determinará el saldo a pagar o saldo a favor, generará un mapa de contingencias,
+            un Excel profesional con fórmulas y un PDF auxiliar con formato similar al PDT 0621.
         </p>
+
         <div class="bloque crema">
-    <h3>Datos del contribuyente para reporte PDT 0621</h3>
+            <h3>Datos del contribuyente para reporte auxiliar PDT 0621</h3>
 
-    <div class="grid">
-        <div>
-            <label>RUC</label>
-            <input id="ruc_contribuyente" value="20601234567">
-        </div>
+            <div class="grid">
+                <div>
+                    <label>RUC</label>
+                    <input id="ruc_contribuyente" value="20601234567">
+                </div>
 
-        <div>
-            <label>Razón social</label>
-            <input id="razon_social_contribuyente" value="EMPRESA PROVEEDORA DEL NORTE S.A.C.">
-        </div>
+                <div>
+                    <label>Razón social</label>
+                    <input id="razon_social_contribuyente" value="EMPRESA PROVEEDORA DEL NORTE S.A.C.">
+                </div>
 
-        <div>
-            <label>Número de orden</label>
-            <input id="numero_orden" value="0000000001">
-        </div>
+                <div>
+                    <label>Número de orden</label>
+                    <input id="numero_orden" value="0000000001">
+                </div>
 
-        <div>
-            <label>Tipo de declaración</label>
-            <select id="tipo_declaracion">
-                <option value="Original">Original</option>
-                <option value="Sustitutoria">Sustitutoria</option>
-                <option value="Rectificatoria">Rectificatoria</option>
-            </select>
-        </div>
+                <div>
+                    <label>Tipo de declaración</label>
+                    <select id="tipo_declaracion">
+                        <option value="Original">Original</option>
+                        <option value="Sustitutoria">Sustitutoria</option>
+                        <option value="Rectificatoria">Rectificatoria</option>
+                    </select>
+                </div>
 
-        <div>
-            <label>Fecha de presentación</label>
-            <input id="fecha_presentacion" type="date">
-        </div>
+                <div>
+                    <label>Fecha de presentación</label>
+                    <input id="fecha_presentacion" type="date">
+                </div>
 
-        <div>
-            <label>Tipo de moneda</label>
-            <select id="tipo_moneda">
-                <option value="Soles">Soles</option>
-                <option value="Dólares">Dólares</option>
-            </select>
+                <div>
+                    <label>Tipo de moneda</label>
+                    <select id="tipo_moneda">
+                        <option value="Soles">Soles</option>
+                        <option value="Dólares">Dólares</option>
+                    </select>
+                </div>
+            </div>
         </div>
-    </div>
-</div>
 
         <div class="grid">
 
@@ -396,8 +404,11 @@ def home():
                     <option value="rus">Nuevo RUS / No aplica renta empresarial</option>
                 </select>
 
-                <label>Base para pago a cuenta de renta</label>
-                <input id="base_renta" type="number" value="30000">
+                <label>Base renta automática</label>
+                <input id="base_renta_auto" type="number" value="30000" readonly>
+
+                <label>Ajuste a la base de renta</label>
+                <input id="ajuste_base_renta" type="number" value="0">
 
                 <label>Tasa de renta mensual (%)</label>
                 <input id="tasa_renta" type="number" step="0.01" value="1">
@@ -421,13 +432,86 @@ def home():
         </div>
 
         <button class="boton-verde" onclick="calcular()">Calcular liquidación</button>
-        <button onclick="descargarExcel()">Descargar cuadro en Excel</button>
+        <button onclick="agregarMesAlConsolidado()">Agregar mes al consolidado</button>
+        <button onclick="descargarExcelProfesional()">Descargar Excel profesional</button>
         <button onclick="generarPDT0621PDF()">Generar PDF PDT 0621</button>
         <button class="boton-naranja" onclick="window.print()">Imprimir / guardar PDF</button>
-        <button onclick="limpiar()">Limpiar</button>
+        <button class="boton-rojo" onclick="limpiar()">Limpiar</button>
 
         <div id="resultado" class="resultado">
             Presione “Calcular liquidación” para generar el resumen.
+        </div>
+    </div>
+
+    <div class="tarjeta">
+        <h2>Cuadros auxiliares: detracciones, percepciones y retenciones</h2>
+
+        <p>
+            Estos cuadros permiten simular operaciones sujetas al SPOT, percepciones y retenciones.
+            Las tasas son editables porque dependen del tipo de operación, actividad económica, régimen aplicable
+            y condición del contribuyente.
+        </p>
+
+        <div class="grid">
+            <div class="bloque verde-suave">
+                <h3>Detracción / SPOT</h3>
+
+                <label>Tipo de operación o servicio</label>
+                <select id="tipo_spot">
+                    <option value="general">Operación sujeta a SPOT - General</option>
+                    <option value="transporte">Servicio de transporte de bienes</option>
+                    <option value="otros_servicios">Otros servicios empresariales</option>
+                    <option value="no_sujeto">No sujeto a SPOT</option>
+                </select>
+
+                <label>Valor venta</label>
+                <input id="spot_valor_venta" type="number" value="4813.56">
+
+                <label>Tasa IGV (%)</label>
+                <input id="spot_tasa_igv" type="number" step="0.01" value="18">
+
+                <label>Tasa detracción (%)</label>
+                <input id="spot_tasa" type="number" step="0.01" value="4">
+
+                <label>Cuenta Banco de la Nación</label>
+                <input id="spot_cuenta" value="CTA. CTE. BANCO DE LA NACIÓN">
+            </div>
+
+            <div class="bloque lila-suave">
+                <h3>Percepción</h3>
+
+                <label>Comprobante</label>
+                <input id="percepcion_comprobante" value="F001-15">
+
+                <label>Valor venta</label>
+                <input id="percepcion_valor_venta" type="number" value="2724.58">
+
+                <label>Tasa IGV (%)</label>
+                <input id="percepcion_tasa_igv" type="number" step="0.01" value="18">
+
+                <label>Tasa percepción (%)</label>
+                <input id="percepcion_tasa" type="number" step="0.01" value="2">
+            </div>
+
+            <div class="bloque crema">
+                <h3>Retención</h3>
+
+                <label>Comprobante</label>
+                <input id="retencion_comprobante" value="F001-512">
+
+                <label>Valor venta</label>
+                <input id="retencion_valor_venta" type="number" value="5762.71">
+
+                <label>Tasa IGV (%)</label>
+                <input id="retencion_tasa_igv" type="number" step="0.01" value="18">
+
+                <label>Tasa retención (%)</label>
+                <input id="retencion_tasa" type="number" step="0.01" value="3">
+            </div>
+        </div>
+
+        <div class="nota">
+            Nota técnica: la detracción se considera fondo aplicado al pago tributario; la percepción incrementa el importe pagado al proveedor y puede aplicarse contra el IGV; la retención reduce el importe cobrado por el proveedor y debe sustentarse con el comprobante de retención correspondiente.
         </div>
     </div>
 
@@ -446,6 +530,13 @@ def home():
     </div>
 
     <div class="tarjeta">
+        <h2>Periodos agregados al consolidado</h2>
+        <div id="tablaMeses">
+            Todavía no se agregaron meses al consolidado.
+        </div>
+    </div>
+
+    <div class="tarjeta">
         <h2>Mapa de contingencias tributarias</h2>
         <div id="contingencias">
             Las contingencias aparecerán después del cálculo.
@@ -458,6 +549,8 @@ def home():
             El simulador permite utilizar tasas variables. La tasa del IGV, la tasa del pago a cuenta de renta,
             el coeficiente, los saldos a favor, retenciones, percepciones, detracciones e ITAN son editables.
             Las detracciones se consideran como fondos aplicados al pago de la deuda, no como crédito fiscal.
+            El Excel profesional descarga importes en formato numérico, con fórmulas visibles y hojas separadas.
+            El PDF PDT 0621 generado es un reporte auxiliar académico similar al formato SUNAT, no una declaración oficial.
         </div>
     </div>
 
@@ -488,17 +581,27 @@ def home():
 
 <script>
 let ultimoCalculo = null;
+let mesesConsolidados = [];
 
 function numero(id) {
-    const valor = parseFloat(document.getElementById(id).value);
+    const elemento = document.getElementById(id);
+    if (!elemento) return 0;
+    const valor = parseFloat(elemento.value);
     return isNaN(valor) ? 0 : valor;
 }
 
 function formato(n) {
-    return n.toLocaleString("es-PE", {
+    return Number(n || 0).toLocaleString("es-PE", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
     });
+}
+
+function actualizarBaseRentaAutomatica() {
+    const ventasGravadas = numero("ventas_gravadas");
+    const ventasNoGravadas = numero("ventas_no_gravadas");
+    const ajuste = numero("ajuste_base_renta");
+    document.getElementById("base_renta_auto").value = (ventasGravadas + ventasNoGravadas + ajuste).toFixed(2);
 }
 
 function actualizarRentaPorRegimen() {
@@ -517,6 +620,8 @@ function actualizarRentaPorRegimen() {
 }
 
 function calcular() {
+    actualizarBaseRentaAutomatica();
+
     const periodo = document.getElementById("periodo").value;
 
     const ventasGravadas = numero("ventas_gravadas");
@@ -532,7 +637,7 @@ function calcular() {
     const detraccionesAplicadas = numero("detracciones_aplicadas");
 
     const regimen = document.getElementById("regimen").value;
-    const baseRenta = numero("base_renta");
+    const baseRenta = numero("base_renta_auto");
     const tasaRentaManual = numero("tasa_renta") / 100;
     const coeficienteRenta = numero("coeficiente_renta") / 100;
     const saldoFavorRentaAnterior = numero("saldo_favor_renta_anterior");
@@ -592,6 +697,7 @@ function calcular() {
         ventasGravadas,
         ventasNoGravadas,
         comprasGravadas,
+        tasaIgv,
         igvVentas,
         igvCompras,
         totalVentasGravadas,
@@ -600,6 +706,10 @@ function calcular() {
         saldoFavorIgvAnterior,
         totalPercepciones,
         totalRetenciones,
+        percepcionesPeriodo,
+        percepcionesAnteriores,
+        retencionesPeriodo,
+        retencionesAnteriores,
         detraccionesAplicadas,
         detraccionAplicadaReal,
         saldoDetraccionesNoAplicado,
@@ -628,6 +738,7 @@ function calcular() {
         "Detracciones aplicadas como pago: S/ " + formato(detraccionAplicadaReal) + "\\n\\n" +
         "IGV por pagar: S/ " + formato(igvPorPagar) + "\\n" +
         "Saldo a favor IGV: S/ " + formato(saldoFavorIgv) + "\\n\\n" +
+        "Base renta automática: S/ " + formato(baseRenta) + "\\n" +
         "Pago a cuenta de renta calculado: S/ " + formato(rentaCalculada) + "\\n" +
         "Renta mensual por pagar: S/ " + formato(rentaPorPagar) + "\\n" +
         "Saldo a favor de renta: S/ " + formato(saldoFavorRenta) + "\\n\\n" +
@@ -727,7 +838,7 @@ function generarTablaLiquidacion(d) {
             </tr>
 
             <tr>
-                <td>Base de renta</td>
+                <td>Base de renta automática</td>
                 <td>S/ ${formato(d.baseRenta)}</td>
                 <td>${formato(d.tasaRentaAplicada * 100)}%</td>
                 <td>S/ ${formato(d.rentaCalculada)}</td>
@@ -837,18 +948,18 @@ function generarContingencias(d) {
     }
 
     if (d.totalPercepciones > 0) {
-        html += `<div class="ok"><b>Control:</b> Existen percepciones aplicadas. Verificar constancias y declaración del agente.</div>`;
+        html += `<div class="ok"><b>Control:</b> Existen percepciones aplicadas. Verificar constancias, periodo de aplicación y saldo no aplicado.</div>`;
     }
 
     if (d.totalRetenciones > 0) {
         html += `<div class="ok"><b>Control:</b> Existen retenciones aplicadas. Verificar comprobantes de retención y cruce con facturas.</div>`;
     }
 
-    if (d.detraccionesAplicadas > 0) {
+    if (d.detraccionAplicadaReal > 0) {
         html += `<div class="ok"><b>Control:</b> Se aplicaron detracciones como pago. Verificar constancias de depósito y disponibilidad en cuenta de detracciones.</div>`;
     }
 
-    if (d.igvPorPagar > 0 && d.detraccionesAplicadas === 0) {
+    if (d.igvPorPagar > 0 && d.detraccionAplicadaReal === 0) {
         html += `<div class="alerta"><b>Contingencia:</b> Existe IGV por pagar sin aplicación de detracciones. Revisar si existen fondos disponibles para pago.</div>`;
     }
 
@@ -871,48 +982,566 @@ function generarContingencias(d) {
     document.getElementById("contingencias").innerHTML = html;
 }
 
-function descargarExcel() {
+function agregarMesAlConsolidado() {
+    calcular();
+
     if (!ultimoCalculo) {
         alert("Primero debe calcular la liquidación.");
         return;
     }
 
-    const tabla1 = document.getElementById("tablaLiquidacion").innerHTML;
-    const tabla2 = document.getElementById("tablaResumen").innerHTML;
-    const contingencias = document.getElementById("contingencias").innerHTML;
+    mesesConsolidados.push(JSON.parse(JSON.stringify(ultimoCalculo)));
+    renderizarMesesConsolidados();
+    alert("Periodo agregado al consolidado.");
+}
 
-    const contenido = `
-        <html>
-        <head>
-            <meta charset="UTF-8">
-        </head>
-        <body>
-            <h2>Simulador de Liquidación Integral</h2>
-            <h3>Periodo: ${ultimoCalculo.periodo}</h3>
-            ${tabla1}
-            <br>
-            <h3>Resumen</h3>
-            ${tabla2}
-            <br>
-            <h3>Mapa de contingencias</h3>
-            ${contingencias}
-        </body>
-        </html>
+function renderizarMesesConsolidados() {
+    if (mesesConsolidados.length === 0) {
+        document.getElementById("tablaMeses").innerText = "Todavía no se agregaron meses al consolidado.";
+        return;
+    }
+
+    let html = `
+        <table>
+            <tr>
+                <th>Periodo</th>
+                <th>IGV por pagar</th>
+                <th>Saldo IGV</th>
+                <th>Renta por pagar</th>
+                <th>Total deuda</th>
+            </tr>
     `;
 
-    const blob = new Blob([contenido], {
-        type: "application/vnd.ms-excel;charset=utf-8;"
+    mesesConsolidados.forEach(m => {
+        html += `
+            <tr>
+                <td>${m.periodo}</td>
+                <td>S/ ${formato(m.igvPorPagar)}</td>
+                <td>S/ ${formato(m.saldoFavorIgv)}</td>
+                <td>S/ ${formato(m.rentaPorPagar)}</td>
+                <td>S/ ${formato(m.totalDeudaTributaria)}</td>
+            </tr>
+        `;
+    });
+
+    html += `</table>`;
+    document.getElementById("tablaMeses").innerHTML = html;
+}
+
+async function descargarExcelProfesional() {
+    if (!ultimoCalculo && mesesConsolidados.length === 0) {
+        alert("Primero debe calcular la liquidación.");
+        return;
+    }
+
+    if (mesesConsolidados.length === 0 && ultimoCalculo) {
+        mesesConsolidados.push(JSON.parse(JSON.stringify(ultimoCalculo)));
+        renderizarMesesConsolidados();
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "Grupo 2 - Tributación I";
+    workbook.created = new Date();
+
+    const moneda = '"S/ " #,##0.00';
+    const numero = '#,##0.00';
+    const porcentaje = '0.00%';
+
+    const colorAzul = '1F4E79';
+    const colorAzulSuave = 'EAF3F8';
+    const colorVerdeSuave = 'EAF7F0';
+    const colorLilaSuave = 'F3EFFB';
+    const colorCrema = 'FFF8EC';
+    const colorBlanco = 'FFFFFF';
+
+    function bordeCompleto() {
+        return {
+            top: { style: 'thin', color: { argb: 'B7C9D6' } },
+            left: { style: 'thin', color: { argb: 'B7C9D6' } },
+            bottom: { style: 'thin', color: { argb: 'B7C9D6' } },
+            right: { style: 'thin', color: { argb: 'B7C9D6' } }
+        };
+    }
+
+    function estilizarTitulo(ws, fila, desde, hasta, texto, color = colorAzul) {
+        ws.mergeCells(fila, desde, fila, hasta);
+        const celda = ws.getCell(fila, desde);
+        celda.value = texto;
+        celda.font = { bold: true, color: { argb: colorBlanco }, size: 13 };
+        celda.alignment = { horizontal: 'center', vertical: 'middle' };
+        celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: color } };
+        celda.border = bordeCompleto();
+        ws.getRow(fila).height = 24;
+    }
+
+    function estiloCabecera(celda, color = colorAzul) {
+        celda.font = { bold: true, color: { argb: colorBlanco } };
+        celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: color } };
+        celda.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        celda.border = bordeCompleto();
+    }
+
+    function aplicarFormatoTabla(ws) {
+        ws.eachRow((row) => {
+            row.eachCell((cell) => {
+                cell.border = bordeCompleto();
+                cell.alignment = { vertical: 'middle', wrapText: true };
+            });
+        });
+
+        ws.getRow(1).eachCell(cell => estiloCabecera(cell));
+    }
+
+    const d = ultimoCalculo || mesesConsolidados[mesesConsolidados.length - 1];
+
+    const ruc = document.getElementById("ruc_contribuyente")?.value || "";
+    const razonSocial = document.getElementById("razon_social_contribuyente")?.value || "";
+    const regimen = document.getElementById("regimen")?.value || "";
+
+    const spotValorVenta = numero("spot_valor_venta");
+    const spotTasaIgv = numero("spot_tasa_igv") / 100;
+    const spotTasa = numero("spot_tasa") / 100;
+
+    const percepcionVV = numero("percepcion_valor_venta");
+    const percepcionTasaIgv = numero("percepcion_tasa_igv") / 100;
+    const percepcionTasa = numero("percepcion_tasa") / 100;
+
+    const retencionVV = numero("retencion_valor_venta");
+    const retencionTasaIgv = numero("retencion_tasa_igv") / 100;
+    const retencionTasa = numero("retencion_tasa") / 100;
+
+    // ============================================================
+    // HOJA 1: LIQUIDACIÓN MENSUAL
+    // ============================================================
+
+    const ws = workbook.addWorksheet('01_Liquidacion_Mensual');
+
+    ws.columns = [
+        { header: 'Concepto', width: 48 },
+        { header: 'Base / Importe', width: 18 },
+        { header: 'Tasa / Crédito', width: 18 },
+        { header: 'Resultado', width: 18 },
+        { header: 'Observación', width: 42 }
+    ];
+
+    estilizarTitulo(ws, 1, 1, 5, 'SIMULADOR DE LIQUIDACIÓN INTEGRAL - IGV Y RENTA');
+
+    ws.addRow([]);
+    ws.addRow(['RUC', ruc, '', '', 'Dato del contribuyente']);
+    ws.addRow(['Razón social', razonSocial, '', '', 'Dato del contribuyente']);
+    ws.addRow(['Periodo', d.periodo, '', '', 'Periodo tributario']);
+    ws.addRow(['Régimen tributario', regimen, '', '', 'Editable según contribuyente']);
+    ws.addRow([]);
+
+    const f = ws.rowCount + 1;
+
+    ws.addRow(['Ventas gravadas', d.ventasGravadas, '', { formula: `B${f}*(1+$C$${f + 3})` }, 'Total con IGV']);
+    ws.addRow(['Ventas no gravadas', d.ventasNoGravadas, '', d.ventasNoGravadas, 'No generan débito fiscal']);
+    ws.addRow(['Compras gravadas', d.comprasGravadas, '', { formula: `B${f + 2}*(1+$C$${f + 3})` }, 'Total con IGV']);
+    ws.addRow(['Tasa IGV', '', d.tasaIgv, '', 'Tasa editable']);
+    ws.addRow(['IGV ventas', '', '', { formula: `B${f}*$C$${f + 3}` }, 'Débito fiscal']);
+    ws.addRow(['Crédito fiscal compras', '', '', { formula: `B${f + 2}*$C$${f + 3}` }, 'Crédito fiscal']);
+    ws.addRow(['Impuesto resultante IGV', '', '', { formula: `D${f + 4}-D${f + 5}` }, 'Débito menos crédito']);
+    ws.addRow(['Saldo a favor anterior IGV', d.saldoFavorIgvAnterior, '', '', 'Saldo arrastrado']);
+    ws.addRow(['Percepciones aplicadas', d.totalPercepciones, '', '', 'Periodo + anteriores']);
+    ws.addRow(['Retenciones aplicadas', d.totalRetenciones, '', '', 'Periodo + anteriores']);
+    ws.addRow(['Tributo IGV antes de detracciones', '', '', { formula: `D${f + 6}-B${f + 7}-B${f + 8}-B${f + 9}` }, 'Resultado previo']);
+    ws.addRow(['Detracciones aplicadas', d.detraccionAplicadaReal, '', '', 'SPOT aplicado como pago']);
+    ws.addRow(['IGV por pagar', '', '', { formula: `MAX(D${f + 10}-B${f + 11},0)` }, 'Si es positivo, se paga']);
+    ws.addRow(['Saldo a favor IGV', '', '', { formula: `MAX((D${f + 10})*-1,0)` }, 'Saldo para periodo siguiente']);
+
+    ws.addRow([]);
+    const r = ws.rowCount + 1;
+
+    ws.addRow(['Base renta automática', { formula: `B${f}+B${f + 1}` }, '', '', 'Ventas gravadas + no gravadas']);
+    ws.addRow(['Tasa renta mensual', '', d.tasaRentaAplicada, '', 'Variable según régimen']);
+    ws.addRow(['Pago a cuenta renta', '', '', { formula: `B${r}*C${r + 1}` }, 'Base renta x tasa']);
+    ws.addRow(['Saldo a favor renta anterior', d.saldoFavorRentaAnterior, '', '', 'Crédito anterior']);
+    ws.addRow(['ITAN aplicado', d.itanAplicado, '', '', 'Crédito contra renta']);
+    ws.addRow(['Pagos previos renta', d.pagosPreviosRenta, '', '', 'Pagos efectuados']);
+    ws.addRow(['Renta por pagar', '', '', { formula: `MAX(D${r + 2}-B${r + 3}-B${r + 4}-B${r + 5},0)` }, 'Pago mensual']);
+    ws.addRow(['Saldo a favor renta', '', '', { formula: `MAX((D${r + 2}-B${r + 3}-B${r + 4}-B${r + 5})*-1,0)` }, 'Saldo posterior']);
+    ws.addRow(['Interés moratorio / otros cargos', d.interesMoratorio, '', '', 'Si corresponde']);
+    ws.addRow(['TOTAL DEUDA TRIBUTARIA', '', '', { formula: `D${f + 12}+D${r + 6}+B${r + 8}` }, 'IGV + Renta + intereses']);
+
+    aplicarFormatoTabla(ws);
+
+    ws.eachRow((row, rowNumber) => {
+        if (rowNumber > 1) {
+            row.getCell(2).numFmt = moneda;
+            row.getCell(3).numFmt = porcentaje;
+            row.getCell(4).numFmt = moneda;
+        }
+
+        if (String(row.getCell(1).value || '').includes('TOTAL')) {
+            row.eachCell(cell => {
+                cell.font = { bold: true };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colorCrema } };
+            });
+        }
+    });
+
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+
+    // ============================================================
+    // HOJA 2: CONSOLIDADO
+    // ============================================================
+
+    const wsCon = workbook.addWorksheet('02_Consolidado');
+
+    wsCon.columns = [
+        { header: 'Periodo', width: 18 },
+        { header: 'Ventas gravadas', width: 18 },
+        { header: 'Ventas no gravadas', width: 20 },
+        { header: 'Compras gravadas', width: 18 },
+        { header: 'IGV ventas', width: 18 },
+        { header: 'Crédito fiscal', width: 18 },
+        { header: 'IGV por pagar', width: 18 },
+        { header: 'Saldo favor IGV', width: 18 },
+        { header: 'Renta por pagar', width: 18 },
+        { header: 'Total deuda', width: 18 }
+    ];
+
+    estilizarTitulo(wsCon, 1, 1, 10, 'CONSOLIDADO DE LIQUIDACIÓN TRIBUTARIA');
+
+    wsCon.addRow([]);
+
+    mesesConsolidados.forEach(m => {
+        wsCon.addRow([
+            m.periodo,
+            m.ventasGravadas,
+            m.ventasNoGravadas,
+            m.comprasGravadas,
+            m.igvVentas,
+            m.igvCompras,
+            m.igvPorPagar,
+            m.saldoFavorIgv,
+            m.rentaPorPagar,
+            m.totalDeudaTributaria
+        ]);
+    });
+
+    const ultimaFila = wsCon.rowCount;
+
+    wsCon.addRow([]);
+    wsCon.addRow([
+        'TOTAL',
+        { formula: `SUM(B3:B${ultimaFila})` },
+        { formula: `SUM(C3:C${ultimaFila})` },
+        { formula: `SUM(D3:D${ultimaFila})` },
+        { formula: `SUM(E3:E${ultimaFila})` },
+        { formula: `SUM(F3:F${ultimaFila})` },
+        { formula: `SUM(G3:G${ultimaFila})` },
+        { formula: `SUM(H3:H${ultimaFila})` },
+        { formula: `SUM(I3:I${ultimaFila})` },
+        { formula: `SUM(J3:J${ultimaFila})` }
+    ]);
+
+    aplicarFormatoTabla(wsCon);
+
+    wsCon.eachRow((row, rowNumber) => {
+        if (rowNumber > 1) {
+            row.eachCell((cell, colNumber) => {
+                if (colNumber > 1) cell.numFmt = moneda;
+            });
+        }
+    });
+
+    // ============================================================
+    // HOJA 3: DETRACCIONES SPOT
+    // ============================================================
+
+    const wsSpot = workbook.addWorksheet('03_Detracciones_SPOT');
+
+    wsSpot.columns = [
+        { header: 'Tipo de operación', width: 35 },
+        { header: 'Valor venta', width: 18 },
+        { header: 'Tasa IGV', width: 14 },
+        { header: 'IGV', width: 18 },
+        { header: 'Total comprobante', width: 20 },
+        { header: 'Tasa detracción', width: 18 },
+        { header: 'Monto detracción', width: 20 },
+        { header: 'Neto a pagar', width: 18 },
+        { header: 'Cuenta Banco Nación', width: 35 },
+        { header: 'Observación', width: 45 }
+    ];
+
+    estilizarTitulo(wsSpot, 1, 1, 10, 'CUADRO AUXILIAR DE DETRACCIONES - SPOT');
+
+    wsSpot.addRow([]);
+    wsSpot.addRow([
+        document.getElementById("tipo_spot")?.value || '',
+        spotValorVenta,
+        spotTasaIgv,
+        { formula: 'B3*C3' },
+        { formula: 'B3+D3' },
+        spotTasa,
+        { formula: 'E3*F3' },
+        { formula: 'E3-G3' },
+        document.getElementById("spot_cuenta")?.value || '',
+        'Tasa editable según tipo de operación'
+    ]);
+
+    aplicarFormatoTabla(wsSpot);
+
+    wsSpot.eachRow((row, rowNumber) => {
+        if (rowNumber >= 3) {
+            row.getCell(2).numFmt = moneda;
+            row.getCell(3).numFmt = porcentaje;
+            row.getCell(4).numFmt = moneda;
+            row.getCell(5).numFmt = moneda;
+            row.getCell(6).numFmt = porcentaje;
+            row.getCell(7).numFmt = moneda;
+            row.getCell(8).numFmt = moneda;
+        }
+    });
+
+    // ============================================================
+    // HOJA 4: PERCEPCIONES
+    // ============================================================
+
+    const wsPer = workbook.addWorksheet('04_Percepciones');
+
+    wsPer.columns = [
+        { header: 'Comprobante', width: 18 },
+        { header: 'Valor venta', width: 18 },
+        { header: 'Tasa IGV', width: 14 },
+        { header: 'IGV', width: 18 },
+        { header: 'Total comprobante', width: 20 },
+        { header: 'Tasa percepción', width: 18 },
+        { header: 'Monto percepción', width: 20 },
+        { header: 'Total a pagar', width: 18 },
+        { header: 'Observación', width: 45 }
+    ];
+
+    estilizarTitulo(wsPer, 1, 1, 9, 'CUADRO AUXILIAR DE PERCEPCIONES');
+
+    wsPer.addRow([]);
+    wsPer.addRow([
+        document.getElementById("percepcion_comprobante")?.value || '',
+        percepcionVV,
+        percepcionTasaIgv,
+        { formula: 'B3*C3' },
+        { formula: 'B3+D3' },
+        percepcionTasa,
+        { formula: 'E3*F3' },
+        { formula: 'E3+G3' },
+        'La percepción incrementa el total a pagar y puede aplicarse contra IGV.'
+    ]);
+
+    aplicarFormatoTabla(wsPer);
+
+    wsPer.eachRow((row, rowNumber) => {
+        if (rowNumber >= 3) {
+            row.getCell(2).numFmt = moneda;
+            row.getCell(3).numFmt = porcentaje;
+            row.getCell(4).numFmt = moneda;
+            row.getCell(5).numFmt = moneda;
+            row.getCell(6).numFmt = porcentaje;
+            row.getCell(7).numFmt = moneda;
+            row.getCell(8).numFmt = moneda;
+        }
+    });
+
+    // ============================================================
+    // HOJA 5: RETENCIONES
+    // ============================================================
+
+    const wsRet = workbook.addWorksheet('05_Retenciones');
+
+    wsRet.columns = [
+        { header: 'Comprobante', width: 18 },
+        { header: 'Valor venta', width: 18 },
+        { header: 'Tasa IGV', width: 14 },
+        { header: 'IGV', width: 18 },
+        { header: 'Total comprobante', width: 20 },
+        { header: 'Tasa retención', width: 18 },
+        { header: 'Monto retención', width: 20 },
+        { header: 'Neto cobrado', width: 18 },
+        { header: 'Observación', width: 45 }
+    ];
+
+    estilizarTitulo(wsRet, 1, 1, 9, 'CUADRO AUXILIAR DE RETENCIONES');
+
+    wsRet.addRow([]);
+    wsRet.addRow([
+        document.getElementById("retencion_comprobante")?.value || '',
+        retencionVV,
+        retencionTasaIgv,
+        { formula: 'B3*C3' },
+        { formula: 'B3+D3' },
+        retencionTasa,
+        { formula: 'E3*F3' },
+        { formula: 'E3-G3' },
+        'La retención reduce el importe cobrado por el proveedor.'
+    ]);
+
+    aplicarFormatoTabla(wsRet);
+
+    wsRet.eachRow((row, rowNumber) => {
+        if (rowNumber >= 3) {
+            row.getCell(2).numFmt = moneda;
+            row.getCell(3).numFmt = porcentaje;
+            row.getCell(4).numFmt = moneda;
+            row.getCell(5).numFmt = moneda;
+            row.getCell(6).numFmt = porcentaje;
+            row.getCell(7).numFmt = moneda;
+            row.getCell(8).numFmt = moneda;
+        }
+    });
+
+    // ============================================================
+    // HOJA 6: MAPA DE CONTINGENCIAS
+    // ============================================================
+
+    const wsCont = workbook.addWorksheet('06_Mapa_Contingencias');
+
+    wsCont.columns = [
+        { header: 'Área', width: 25 },
+        { header: 'Riesgo / Control', width: 70 },
+        { header: 'Nivel', width: 15 },
+        { header: 'Recomendación', width: 70 }
+    ];
+
+    estilizarTitulo(wsCont, 1, 1, 4, 'MAPA DE CONTINGENCIAS TRIBUTARIAS');
+
+    const contingencias = [];
+
+    if (d.comprasGravadas > d.ventasGravadas) {
+        contingencias.push([
+            'Crédito fiscal',
+            'Compras gravadas superan ventas gravadas.',
+            'Alto',
+            'Revisar causalidad, comprobantes, bancarización y destino de las adquisiciones.'
+        ]);
+    }
+
+    if (d.saldoFavorIgv > 0) {
+        contingencias.push([
+            'IGV',
+            'Existe saldo a favor de IGV para el periodo siguiente.',
+            'Medio',
+            'Verificar correcto arrastre y consistencia con declaración mensual.'
+        ]);
+    }
+
+    if (d.totalPercepciones > 0) {
+        contingencias.push([
+            'Percepciones',
+            'Se aplicaron percepciones en la liquidación.',
+            'Medio',
+            'Verificar constancias, periodo de aplicación y saldo no aplicado.'
+        ]);
+    }
+
+    if (d.totalRetenciones > 0) {
+        contingencias.push([
+            'Retenciones',
+            'Se aplicaron retenciones en la liquidación.',
+            'Medio',
+            'Conciliar facturas con comprobantes de retención.'
+        ]);
+    }
+
+    if (d.detraccionAplicadaReal > 0) {
+        contingencias.push([
+            'SPOT',
+            'Se aplicaron detracciones como pago.',
+            'Medio',
+            'Verificar constancias de depósito y cuenta del Banco de la Nación.'
+        ]);
+    }
+
+    if (d.itanAplicado > 0) {
+        contingencias.push([
+            'ITAN',
+            'Se aplicó ITAN contra renta mensual.',
+            'Medio',
+            'Validar que el ITAN esté efectivamente pagado y sea aplicable contra pagos a cuenta.'
+        ]);
+    }
+
+    if (contingencias.length === 0) {
+        contingencias.push([
+            'General',
+            'No se identificaron contingencias críticas con los datos ingresados.',
+            'Bajo',
+            'Mantener sustento documentario y conciliaciones mensuales.'
+        ]);
+    }
+
+    contingencias.forEach(r => wsCont.addRow(r));
+    aplicarFormatoTabla(wsCont);
+
+    // ============================================================
+    // HOJA 7: AUXILIAR PDT 0621
+    // ============================================================
+
+    const wsPdt = workbook.addWorksheet('07_Auxiliar_PDT_0621');
+
+    wsPdt.columns = [
+        { header: 'Sección', width: 35 },
+        { header: 'Casilla', width: 12 },
+        { header: 'Concepto', width: 55 },
+        { header: 'Importe', width: 18 },
+        { header: 'Observación', width: 50 }
+    ];
+
+    estilizarTitulo(wsPdt, 1, 1, 5, 'AUXILIAR PDT 0621 - IGV RENTA MENSUAL');
+
+    wsPdt.addRow([]);
+
+    const pdtRows = [
+        ['IGV Ventas', 100, 'Ventas netas gravadas', d.ventasGravadas, 'Base imponible'],
+        ['IGV Ventas', 101, 'IGV de ventas', d.igvVentas, 'Débito fiscal'],
+        ['IGV Ventas', 105, 'Ventas no gravadas', d.ventasNoGravadas, 'Informativo'],
+        ['IGV Compras', 107, 'Compras netas gravadas', d.comprasGravadas, 'Base crédito fiscal'],
+        ['IGV Compras', 108, 'IGV compras', d.igvCompras, 'Crédito fiscal'],
+        ['Determinación IGV', 140, 'Impuesto resultante o saldo a favor', d.impuestoResultanteIgv, 'IGV ventas - crédito'],
+        ['Determinación IGV', 145, 'Saldo a favor periodo anterior', d.saldoFavorIgvAnterior, 'Saldo arrastrado'],
+        ['Determinación IGV', 171, 'Percepciones declaradas en el periodo', d.percepcionesPeriodo, 'Aplicación mensual'],
+        ['Determinación IGV', 179, 'Retenciones declaradas en el periodo', d.retencionesPeriodo, 'Aplicación mensual'],
+        ['Determinación IGV', 681, 'Sub total IGV', d.igvPorPagar, 'Antes de pagos previos'],
+        ['Determinación IGV', 185, 'Pagos previos / detracciones', d.detraccionAplicadaReal, 'SPOT aplicado'],
+        ['Determinación IGV', 188, 'Total deuda tributaria IGV', d.igvPorPagar, 'IGV por pagar'],
+        ['Renta', 301, 'Ingresos netos', d.baseRenta, 'Base pago a cuenta'],
+        ['Renta', 312, 'Pago a cuenta calculado', d.rentaCalculada, 'Base x tasa'],
+        ['Renta', 328, 'ITAN aplicado', d.itanAplicado, 'Crédito contra renta'],
+        ['Renta', 682, 'Sub total renta', d.rentaPorPagar, 'Después de créditos'],
+        ['Renta', 317, 'Pagos previos renta', d.pagosPreviosRenta, 'Pagos efectuados'],
+        ['Renta', 324, 'Total deuda tributaria renta', d.rentaPorPagar + d.interesMoratorio, 'Renta + intereses']
+    ];
+
+    pdtRows.forEach(r => wsPdt.addRow(r));
+    aplicarFormatoTabla(wsPdt);
+
+    wsPdt.eachRow((row, rowNumber) => {
+        if (rowNumber >= 3) {
+            row.getCell(4).numFmt = moneda;
+        }
+    });
+
+    workbook.eachSheet((worksheet) => {
+        worksheet.getRow(1).eachCell(cell => estiloCabecera(cell));
+        worksheet.views = [{ state: 'frozen', ySplit: 1 }];
+    });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+
+    const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     });
 
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
 
     a.href = url;
-    a.download = "liquidacion_integral_tributaria.xls";
+    a.download = "liquidacion_integral_profesional.xlsx";
     document.body.appendChild(a);
     a.click();
     a.remove();
 }
+
 function generarPDT0621PDF() {
     if (!ultimoCalculo) {
         alert("Primero debe calcular la liquidación.");
@@ -920,239 +1549,316 @@ function generarPDT0621PDF() {
     }
 
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF("p", "mm", "a4");
+    const doc = new jsPDF("l", "mm", "a4");
 
     const d = ultimoCalculo;
 
-    const ruc = document.getElementById("ruc_contribuyente").value || "";
-    const razonSocial = document.getElementById("razon_social_contribuyente").value || "";
-    const numeroOrden = document.getElementById("numero_orden").value || "";
-    const tipoDeclaracion = document.getElementById("tipo_declaracion").value || "Original";
-    const fechaPresentacion = document.getElementById("fecha_presentacion").value || "";
-    const tipoMoneda = document.getElementById("tipo_moneda").value || "Soles";
+    const ruc = document.getElementById("ruc_contribuyente")?.value || "";
+    const razonSocial = document.getElementById("razon_social_contribuyente")?.value || "";
+    const numeroOrden = document.getElementById("numero_orden")?.value || "";
+    const tipoDeclaracion = document.getElementById("tipo_declaracion")?.value || "Original";
+    const fechaPresentacion = document.getElementById("fecha_presentacion")?.value || "";
+    const tipoMoneda = document.getElementById("tipo_moneda")?.value || "Soles";
 
-    const percepcionesPeriodo = numero("percepciones_periodo");
-    const percepcionesAnteriores = numero("percepciones_anteriores");
-    const retencionesPeriodo = numero("retenciones_periodo");
-    const retencionesAnteriores = numero("retenciones_anteriores");
-    const coeficienteRenta = numero("coeficiente_renta");
+    const c = {
+        100: d.ventasGravadas,
+        101: d.igvVentas,
+        105: d.ventasNoGravadas,
+        107: d.comprasGravadas,
+        108: d.igvCompras,
+        131: d.igvVentas,
+        178: d.igvCompras,
 
-    const casilla100 = d.ventasGravadas;
-    const casilla101 = d.igvVentas;
-    const casilla105 = d.ventasNoGravadas;
+        301: d.baseRenta,
+        312: d.rentaCalculada,
+        380: numero("coeficiente_renta"),
+        315: d.tasaRentaAplicada * 100,
 
-    const casilla107 = d.comprasGravadas;
-    const casilla108 = d.igvCompras;
+        140: d.impuestoResultanteIgv,
+        145: d.saldoFavorIgvAnterior,
+        184: d.impuestoResultanteIgv - d.saldoFavorIgvAnterior,
 
-    const casilla140 = d.impuestoResultanteIgv;
-    const casilla145 = d.saldoFavorIgvAnterior;
-    const casilla184 = d.impuestoResultanteIgv - d.saldoFavorIgvAnterior;
+        171: d.percepcionesPeriodo,
+        168: d.percepcionesAnteriores,
+        164: Math.max((d.percepcionesPeriodo + d.percepcionesAnteriores) - Math.max(d.impuestoResultanteIgv, 0), 0),
 
-    const casilla171 = percepcionesPeriodo;
-    const casilla168 = percepcionesAnteriores;
-    const casilla164 = Math.max((percepcionesPeriodo + percepcionesAnteriores) - Math.max(casilla184, 0), 0);
+        179: d.retencionesPeriodo,
+        176: d.retencionesAnteriores,
+        165: d.saldoFavorIgv,
 
-    const casilla179 = retencionesPeriodo;
-    const casilla176 = retencionesAnteriores;
-    const casilla165 = d.saldoFavorIgv;
+        681: d.igvPorPagar,
+        185: d.detraccionAplicadaReal,
+        187: 0,
+        188: d.igvPorPagar,
 
-    const casilla681 = d.igvPorPagar;
-    const casilla185 = d.detraccionAplicadaReal;
-    const casilla187 = 0;
-    const casilla188 = d.igvPorPagar;
+        302: d.rentaCalculada,
+        303: d.saldoFavorRentaAnterior,
+        304: d.rentaCalculada - d.saldoFavorRentaAnterior,
+        326: 0,
+        327: 0,
+        347: 0,
+        305: 0,
+        328: d.itanAplicado,
+        682: d.rentaPorPagar,
+        317: d.pagosPreviosRenta,
+        319: d.interesMoratorio,
+        324: d.rentaPorPagar + d.interesMoratorio
+    };
 
-    const casilla301 = d.baseRenta;
-    const casilla312 = d.rentaCalculada;
-    const casilla380 = coeficienteRenta;
-    const casilla315 = d.tasaRentaAplicada * 100;
-
-    const casilla302 = d.rentaCalculada;
-    const casilla303 = d.saldoFavorRentaAnterior;
-    const casilla304 = d.rentaCalculada - d.saldoFavorRentaAnterior;
-
-    const casilla326 = 0;
-    const casilla327 = 0;
-    const casilla347 = 0;
-    const casilla328 = d.itanAplicado;
-    const casilla682 = d.rentaPorPagar;
-    const casilla317 = d.pagosPreviosRenta;
-    const casilla319 = d.interesMoratorio;
-    const casilla324 = d.rentaPorPagar + d.interesMoratorio;
-
-    function monedaPDF(n) {
-        return "S/ " + Number(n || 0).toLocaleString("es-PE", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
+    function money(value) {
+        const n = Number(value || 0);
+        if (n === 0) return "-";
+        return n.toLocaleString("es-PE", {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0
         });
     }
 
-    function encabezado(pagina) {
-        doc.setFillColor(31, 78, 121);
-        doc.rect(10, 10, 190, 18, "F");
-
-        doc.setTextColor(255, 255, 255);
-        doc.setFontSize(12);
-        doc.setFont(undefined, "bold");
-        doc.text("SUNAT - DECLARACIÓN PAGO 0621", 14, 18);
-        doc.text("PDT IGV - RENTA MENSUAL", 105, 18);
-
-        doc.setFontSize(8);
-        doc.text("Reporte auxiliar generado por simulador académico", 14, 25);
-        doc.text("Pág. " + pagina, 185, 25);
-
-        doc.setTextColor(0, 0, 0);
+    function text(txt, x, y, size = 6, bold = false, align = "left") {
+        doc.setFont("helvetica", bold ? "bold" : "normal");
+        doc.setFontSize(size);
+        doc.text(String(txt), x, y, { align });
     }
 
-    encabezado(1);
+    function box(x, y, w, h) {
+        doc.rect(x, y, w, h);
+    }
 
-    doc.setFontSize(10);
-    doc.setFont(undefined, "bold");
-    doc.text("DATOS DEL CONTRIBUYENTE", 14, 36);
+    function cell(x, y, w, h, txt = "", size = 5.5, bold = false, align = "left") {
+        box(x, y, w, h);
+        if (txt !== "") {
+            let tx = x + 1.5;
+            if (align === "center") tx = x + w / 2;
+            if (align === "right") tx = x + w - 1.5;
+            text(txt, tx, y + h - 1.8, size, bold, align);
+        }
+    }
 
-    doc.autoTable({
-        startY: 40,
-        theme: "grid",
-        styles: {
-            fontSize: 8,
-            cellPadding: 2
-        },
-        headStyles: {
-            fillColor: [234, 243, 248],
-            textColor: [0, 0, 0]
-        },
-        body: [
-            ["RUC", ruc, "Periodo", d.periodo],
-            ["Razón social", razonSocial, "Fecha de presentación", fechaPresentacion],
-            ["Número de orden", numeroOrden, "Tipo de moneda", tipoMoneda],
-            ["Tipo de declaración", tipoDeclaracion, "", ""]
-        ]
-    });
+    function valueCell(x, y, w, h, value) {
+        cell(x, y, w, h, money(value), 5.5, false, "right");
+    }
 
-    doc.setFont(undefined, "bold");
-    doc.text("IGV VENTAS", 14, doc.lastAutoTable.finalY + 10);
+    function titleCell(x, y, w, h, txt) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(5.3);
+        box(x, y, w, h);
+        doc.text(txt, x + w / 2, y + h - 1.7, { align: "center" });
+    }
 
-    doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 14,
-        theme: "grid",
-        styles: { fontSize: 8, cellPadding: 2 },
-        headStyles: { fillColor: [31, 78, 121], textColor: [255, 255, 255] },
-        head: [["Concepto", "Casilla base", "Base", "Casilla tributo", "Tributo"]],
-        body: [
-            ["Ventas netas gravadas", "100", monedaPDF(casilla100), "101", monedaPDF(casilla101)],
-            ["Ventas no gravadas", "105", monedaPDF(casilla105), "-", "-"]
-        ]
-    });
+    function header(pageNumber) {
+        doc.setLineWidth(0.25);
 
-    doc.setFont(undefined, "bold");
-    doc.text("IGV COMPRAS", 14, doc.lastAutoTable.finalY + 10);
+        box(8, 8, 44, 32);
+        text("SUNAT", 30, 16, 13, true, "center");
+        text("DECLARACIÓN PAGO", 30, 25, 7, false, "center");
+        text("0621", 30, 35, 8, true, "center");
 
-    doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 14,
-        theme: "grid",
-        styles: { fontSize: 8, cellPadding: 2 },
-        headStyles: { fillColor: [31, 78, 121], textColor: [255, 255, 255] },
-        head: [["Concepto", "Casilla base", "Base", "Casilla tributo", "Tributo"]],
-        body: [
-            ["Compras netas destinadas a ventas gravadas", "107", monedaPDF(casilla107), "108", monedaPDF(casilla108)]
-        ]
-    });
+        box(52, 8, 190, 8);
+        text("PDT IGV - RENTA MENSUAL", 147, 13.5, 6, true, "center");
 
-    doc.setFont(undefined, "bold");
-    doc.text("RENTA", 14, doc.lastAutoTable.finalY + 10);
+        box(242, 8, 47, 32);
+        text("Copia para el contribuyente", 265.5, 18, 5, false, "center");
+        text("(Pág. " + pageNumber + ")", 265.5, 23, 5, false, "center");
 
-    doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 14,
-        theme: "grid",
-        styles: { fontSize: 8, cellPadding: 2 },
-        headStyles: { fillColor: [31, 78, 121], textColor: [255, 255, 255] },
-        head: [["Concepto", "Casilla", "Base / Porcentaje", "Tributo"]],
-        body: [
-            ["Ingresos netos", "301 / 312", monedaPDF(casilla301), monedaPDF(casilla312)],
-            ["Coeficiente", "380", formato(casilla380) + "%", ""],
-            ["Porcentaje", "315", formato(casilla315) + "%", ""]
-        ]
-    });
+        cell(52, 16, 35, 6, "RUC", 5.3, true);
+        cell(87, 16, 155, 6, ruc, 5.3);
 
-    doc.addPage();
-    encabezado(2);
+        cell(52, 22, 35, 6, "Razón Social", 5.3, true);
+        cell(87, 22, 120, 6, razonSocial, 5.1);
+        cell(207, 22, 25, 6, "Periodo", 5.3, true, "center");
+        cell(232, 22, 10, 6, d.periodo, 5.1, false, "center");
 
-    doc.setFont(undefined, "bold");
-    doc.setFontSize(10);
-    doc.text("DETERMINACIÓN DE LA DEUDA - IGV", 14, 36);
+        cell(52, 28, 35, 6, "Número de Orden", 5.3, true);
+        cell(87, 28, 120, 6, numeroOrden, 5.1);
+        cell(207, 28, 25, 6, "Fecha de Presentación", 5.3, true, "center");
+        cell(232, 28, 10, 6, fechaPresentacion, 5.1, false, "center");
 
-    doc.autoTable({
-        startY: 40,
-        theme: "grid",
-        styles: { fontSize: 8, cellPadding: 2 },
-        headStyles: { fillColor: [31, 78, 121], textColor: [255, 255, 255] },
-        head: [["Concepto", "Casilla", "Importe"]],
-        body: [
-            ["Impuesto resultante o saldo a favor", "140", monedaPDF(casilla140)],
-            ["Saldo a favor del periodo anterior", "145", monedaPDF(casilla145)],
-            ["Tributo a pagar o saldo a favor", "184", monedaPDF(casilla184)],
-            ["Percepciones declaradas en el periodo", "171", monedaPDF(casilla171)],
-            ["Saldo de percepciones de periodos anteriores", "168", monedaPDF(casilla168)],
-            ["Saldo de percepciones no aplicadas", "164", monedaPDF(casilla164)],
-            ["Retenciones declaradas en el periodo", "179", monedaPDF(casilla179)],
-            ["Saldo de retenciones de periodos anteriores", "176", monedaPDF(casilla176)],
-            ["Saldo de retenciones no aplicadas", "165", monedaPDF(casilla165)],
-            ["Sub total IGV", "681", monedaPDF(casilla681)],
-            ["Pagos previos / detracciones aplicadas", "185", monedaPDF(casilla185)],
-            ["Interés moratorio", "187", monedaPDF(casilla187)],
-            ["Total deuda tributaria IGV", "188", monedaPDF(casilla188)]
-        ]
-    });
+        cell(52, 34, 35, 6, "Tipo de Declaración", 5.3, true);
+        cell(87, 34, 120, 6, tipoDeclaracion, 5.1);
+        cell(207, 34, 25, 6, "Tipo de Moneda", 5.3, true, "center");
+        cell(232, 34, 10, 6, tipoMoneda, 5.1, false, "center");
+    }
 
-    doc.setFont(undefined, "bold");
-    doc.text("DETERMINACIÓN DE LA DEUDA - RENTA", 14, doc.lastAutoTable.finalY + 10);
+    function pageOne() {
+        header(1);
 
-    doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 14,
-        theme: "grid",
-        styles: { fontSize: 8, cellPadding: 2 },
-        headStyles: { fillColor: [31, 78, 121], textColor: [255, 255, 255] },
-        head: [["Concepto", "Casilla", "Importe"]],
-        body: [
-            ["Impuesto resultante o saldo a favor", "302", monedaPDF(casilla302)],
-            ["Saldo a favor del periodo anterior", "303", monedaPDF(casilla303)],
-            ["Tributo a pagar o saldo a favor", "304", monedaPDF(casilla304)],
-            ["Retenciones de tercera declaradas en el periodo", "326", monedaPDF(casilla326)],
-            ["Retenciones de tercera de periodos anteriores", "327", monedaPDF(casilla327)],
-            ["Compensación saldo a favor del exportador", "347", monedaPDF(casilla347)],
-            ["Impuesto Temporal a los Activos Netos", "328", monedaPDF(casilla328)],
-            ["Sub total renta", "682", monedaPDF(casilla682)],
-            ["Pagos previos renta", "317", monedaPDF(casilla317)],
-            ["Interés moratorio renta", "319", monedaPDF(casilla319)],
-            ["Total deuda tributaria renta", "324", monedaPDF(casilla324)]
-        ]
-    });
+        text("IGV VENTAS", 8, 54, 6.5, true);
 
-    doc.setFont(undefined, "bold");
-    doc.text("RESUMEN DE PAGO", 14, doc.lastAutoTable.finalY + 10);
+        titleCell(178, 53, 104, 6, "IGV CUENTA PROPIA");
+        titleCell(178, 59, 52, 5, "BASE");
+        titleCell(230, 59, 52, 5, "TRIBUTO");
 
-    doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 14,
-        theme: "grid",
-        styles: { fontSize: 8, cellPadding: 2 },
-        headStyles: { fillColor: [31, 78, 121], textColor: [255, 255, 255] },
-        head: [["Tributo", "Casilla", "Importe"]],
-        body: [
-            ["IGV", "188", monedaPDF(casilla188)],
-            ["Renta", "324", monedaPDF(casilla324)],
-            ["Total pago", "", monedaPDF(casilla188 + casilla324)]
-        ]
-    });
+        let y = 64;
+        const rowsVentas = [
+            ["Ventas Netas", "100", c[100], "101", c[101]],
+            ["Ventas Netas Gravadas Ley N° 31556 y modificatorias", "154", "", "155", ""],
+            ["Descuentos Concedidos y/o devoluciones de Ventas", "102", "", "103", ""],
+            ["Ventas de bienes (ley 27037 inc. 11.1, 12.1, 12.3 y 12.4)", "160", "", "161", ""],
+            ["Descuentos y devoluciones (ley 27037)", "162", "", "163", ""],
+            ["Exportaciones Facturadas en el periodo", "106", "", "", ""],
+            ["Exportaciones Embarcadas en el periodo", "127", "", "", ""],
+            ["Ventas no Gravadas (Sin Considerar exportaciones)", "105", c[105], "", ""],
+            ["Ventas no Gravadas (Sin efecto en ratio)", "109", "", "", ""],
+            ["Otras ventas (inciso ii), numeral 6.2 - art. 6 del Reglamento", "112", "", "", ""]
+        ];
 
-    doc.setFontSize(8);
-    doc.setFont(undefined, "normal");
-    doc.text(
-        "Nota: Reporte auxiliar tipo PDT 0621 generado con fines académicos y de auditoría. No reemplaza la declaración oficial ante SUNAT.",
-        14,
-        285
-    );
+        rowsVentas.forEach(r => {
+            cell(8, y, 140, 5, r[0], 4.7);
+            cell(148, y, 13, 5, r[1], 4.7, true, "center");
+            valueCell(161, y, 69, 5, r[2]);
+            cell(230, y, 13, 5, r[3], 4.7, true, "center");
+            valueCell(243, y, 39, 5, r[4]);
+            y += 5;
+        });
 
-    doc.save("reporte_auxiliar_pdt_0621.pdf");
+        cell(8, y, 222, 5, "Total", 4.7);
+        cell(230, y, 13, 5, "131", 4.7, true, "center");
+        valueCell(243, y, 39, 5, c[131]);
+
+        y += 13;
+        text("IGV COMPRAS", 8, y, 6.5, true);
+        y += 6;
+
+        titleCell(178, y - 1, 104, 6, "IGV CUENTA PROPIA");
+        titleCell(178, y + 5, 52, 5, "BASE");
+        titleCell(230, y + 5, 52, 5, "TRIBUTO");
+        y += 10;
+
+        const rowsCompras = [
+            ["Compras netas destinadas a ventas gravadas exclusivamente", "107", c[107], "108", c[108]],
+            ["Compras Netas destinadas a Vtas Gravadas Ley N° 31556 y modificatorias", "156", "", "157", ""],
+            ["Compras netas destinada a ventas gravadas y no gravadas", "110", "", "111", ""],
+            ["Compras netas destinada a ventas no gravadas exclusivamente", "113", "", "", ""],
+            ["Compras netas destinadas a ventas gravadas exclusivamente", "114", "", "115", ""],
+            ["Compras netas destinada a ventas gravadas y no gravadas", "116", "", "117", ""],
+            ["Compras netas destinada a ventas no gravadas exclusivamente", "119", "", "", ""],
+            ["Compras internas no gravadas", "120", "", "", ""],
+            ["Compras importadas no gravadas", "122", "", "", ""]
+        ];
+
+        rowsCompras.forEach(r => {
+            cell(8, y, 140, 5, r[0], 4.6);
+            cell(148, y, 13, 5, r[1], 4.7, true, "center");
+            valueCell(161, y, 69, 5, r[2]);
+            cell(230, y, 13, 5, r[3], 4.7, true, "center");
+            valueCell(243, y, 39, 5, r[4]);
+            y += 5;
+        });
+
+        cell(8, y, 222, 5, "TOTAL", 4.7);
+        cell(230, y, 13, 5, "178", 4.7, true, "center");
+        valueCell(243, y, 39, 5, c[178]);
+        y += 5;
+        cell(8, y, 222, 5, "CRÉDITO FISCAL ESPECIAL", 4.7);
+        cell(230, y, 13, 5, "172", 4.7, true, "center");
+        valueCell(243, y, 39, 5, "");
+        y += 5;
+        cell(8, y, 140, 5, "COEFICIENTE", 4.7);
+        cell(148, y, 13, 5, "173", 4.7, true, "center");
+        cell(161, y, 69, 5, "", 4.7);
+
+        y += 15;
+        text("IVAP", 8, y, 6.5, true);
+        y += 6;
+
+        titleCell(178, y - 1, 104, 6, "IVAP");
+        titleCell(178, y + 5, 52, 5, "BASE");
+        titleCell(230, y + 5, 52, 5, "TRIBUTO");
+        y += 10;
+
+        cell(8, y, 140, 5, "Ventas Gravadas", 4.7);
+        cell(148, y, 13, 5, "340", 4.7, true, "center");
+        cell(161, y, 69, 5, "", 4.7);
+        cell(230, y, 13, 5, "341", 4.7, true, "center");
+        cell(243, y, 39, 5, "", 4.7);
+        y += 5;
+
+        cell(8, y, 222, 5, "Otros Créditos IVAP", 4.7);
+        cell(230, y, 13, 5, "182", 4.7, true, "center");
+        cell(243, y, 39, 5, "", 4.7);
+
+        y += 15;
+        text("RENTA", 8, y, 6.5, true);
+        y += 6;
+
+        titleCell(178, y - 1, 104, 6, "RENTA");
+        titleCell(178, y + 5, 52, 5, "BASE");
+        titleCell(230, y + 5, 52, 5, "TRIBUTO");
+        y += 10;
+
+        const rowsRenta = [
+            ["Ingresos Netos", "301", c[301], "312", c[312]],
+            ["Coeficiente", "380", c[380] + "%", "", ""],
+            ["Porcentaje", "315", c[315] + "%", "", ""],
+            ["Coeficiente Calculado (aplicado para el Cálculo de la Cas312)", "894", "", "", ""],
+            ["Pagos a Cuenta en Exceso del Presente Ejercicio", "", "", "336", ""]
+        ];
+
+        rowsRenta.forEach(r => {
+            cell(8, y, 140, 5, r[0], 4.7);
+            cell(148, y, 13, 5, r[1], 4.7, true, "center");
+            cell(161, y, 69, 5, r[2] ? String(r[2]) : "", 4.7, false, "right");
+            cell(230, y, 13, 5, r[3], 4.7, true, "center");
+            valueCell(243, y, 39, 5, r[4]);
+            y += 5;
+        });
+
+        text("Reporte auxiliar académico. No sustituye la declaración oficial presentada ante SUNAT.", 8, 198, 5);
+    }
+
+    function pageTwo() {
+        header(2);
+
+        text("DETERMINACIÓN DE LA DEUDA", 8, 62, 7, true);
+
+        titleCell(110, 58, 172, 6, "DETERMINACIÓN DE LA DEUDA");
+        titleCell(110, 64, 57, 6, "IGV");
+        titleCell(167, 64, 57, 6, "IVAP");
+        titleCell(224, 64, 58, 6, "RENTA");
+
+        let y = 70;
+        const rows = [
+            ["Impuesto Resultante o Saldo a Favor", "140", c[140], "353", "", "302", c[302]],
+            ["Saldo a Favor del Periodo anterior", "145", c[145], "351", "", "303", c[303]],
+            ["Tributo a Pagar o Saldo a Favor", "184", c[184], "352", "", "304", c[304]],
+            ["Percepciones declaradas en el período", "171", c[171], "", "", "", ""],
+            ["Saldo de percepciones de periodos anteriores", "168", c[168], "", "", "", ""],
+            ["Saldo de percepciones no aplicadas", "164", c[164], "", "", "", ""],
+            ["Retenciones declaradas en el periodo", "179", c[179], "", "", "", ""],
+            ["Saldo de retenciones de periodos anteriores", "176", c[176], "", "", "", ""],
+            ["Saldo de Retenciones no aplicadas", "165", c[165], "", "", "", ""],
+            ["Retenciones de tercera declaradas en periodo", "", "", "", "", "326", c[326]],
+            ["Retenciones de tercera declaradas en periodos anteriores", "", "", "", "", "327", c[327]],
+            ["Compensación Saldo a Favor del Exportador", "", "", "347", "", "305", c[305]],
+            ["Impuesto Temporal a los Activos Netos", "", "", "", "", "328", c[328]],
+            ["Sub Total", "681", c[681], "683", "", "682", c[682]],
+            ["Pagos previos", "185", c[185], "342", "", "317", c[317]],
+            ["Interés moratorio", "187", c[187], "343", "", "319", c[319]],
+            ["Total deuda tributaria", "188", c[188], "344", "", "324", c[324]]
+        ];
+
+        rows.forEach(r => {
+            cell(8, y, 102, 6, r[0], 5.2);
+            cell(110, y, 12, 6, r[1], 5.2, true, "center");
+            valueCell(122, y, 45, 6, r[2]);
+            cell(167, y, 12, 6, r[3], 5.2, true, "center");
+            valueCell(179, y, 45, 6, r[4]);
+            cell(224, y, 12, 6, r[5], 5.2, true, "center");
+            valueCell(236, y, 46, 6, r[6]);
+            y += 6;
+        });
+
+        text("Resumen auxiliar generado automáticamente desde la liquidación integral.", 8, 185, 5);
+        text("Este documento no reemplaza la declaración oficial ante SUNAT.", 8, 191, 5);
+    }
+
+    pageOne();
+    doc.addPage("a4", "l");
+    pageTwo();
+
+    doc.save("PDT_0621_formato_auxiliar.pdf");
 }
+
 function limpiar() {
     document.querySelectorAll("input").forEach(i => {
         if (i.type === "number") {
@@ -1163,8 +1869,10 @@ function limpiar() {
     document.getElementById("resultado").innerText = "Presione “Calcular liquidación” para generar el resumen.";
     document.getElementById("tablaLiquidacion").innerText = "El cuadro se generará después del cálculo.";
     document.getElementById("tablaResumen").innerText = "El resumen se generará después del cálculo.";
+    document.getElementById("tablaMeses").innerText = "Todavía no se agregaron meses al consolidado.";
     document.getElementById("contingencias").innerText = "Las contingencias aparecerán después del cálculo.";
     ultimoCalculo = null;
+    mesesConsolidados = [];
 }
 </script>
 
